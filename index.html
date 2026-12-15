@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AI视频粉丝内测平台</title>
+<title>短剧粉丝内测平台</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.css">
 <script src="https://cdn.jsdelivr.net/npm/dplayer/dist/DPlayer.min.js"></script>
@@ -272,7 +272,7 @@ button.sec{background:#3a3a48;color:#fff;}
     <div class="score-top">积分：<span id="topScoreText">--</span></div>
   </div>
 </div>
-<h1>🎬 AI视频粉丝内测平台</h1>
+<h1>🎬 短剧粉丝内测平台</h1>
 <div class="warn-tip">💡提示：海外数据库网络不稳定，如操作失败，请切换手机流量，关闭浏览器【严格跟踪防护】、广告拦截插件</div>
 
 <div id="viewList" class="view-list">
@@ -343,6 +343,11 @@ button.sec{background:#3a3a48;color:#fff;}
       </div>
       <button class="sec" onclick="loadPending()" style="margin-top:8px;">刷新申请列表</button>
     </div>
+    <div style="margin:15px 0;padding-top:15px;border-top:1px solid #444;">
+      <div style="font-weight:600;margin-bottom:10px;color:#ffaa2b;">访问统计</div>
+      <div id="statsBox"><div class="empty">点下面按钮加载数据</div></div>
+      <button class="sec" onclick="loadStats()" style="margin-top:8px;">刷新统计</button>
+    </div>
     <button class="sec" onclick="loadAdminList()">刷新用户列表</button>
     <button class="sec" onclick="logoutAdmin()">退出管理员模式</button>
   </div>
@@ -408,6 +413,7 @@ function renderDramaList(){
 
 function openDramaDetail(index){
   const drama = DRAMAS[index];
+  track("drama", { drama: drama.name });
   const detailBox = document.getElementById("detailContent");
   let html = "";
   if(drama.cover){
@@ -421,7 +427,7 @@ function openDramaDetail(index){
   `;
   drama.episodes.forEach((ep, i)=>{
     html += `
-      <div class="episode-mini" onclick="openVideo('${ep.videoUrl}')">
+      <div class="episode-mini" onclick="openVideo('${ep.videoUrl}',${index},${i})">
         <img class="cover-small" src="${ep.cover}" alt="${ep.title}">
         <div class="ep-mini-title">第${i + 1}集 ${ep.title}</div>
       </div>
@@ -444,10 +450,15 @@ function goBackList(){
   document.getElementById("viewDetail").style.display = "none";
 }
 
-function openVideo(url) {
+function openVideo(url, dramaIdx, epIdx) {
   const modal = document.getElementById("videoModal");
   modal.classList.add("show");
   document.body.style.overflow = "hidden";
+  if(typeof dramaIdx === "number" && DRAMAS[dramaIdx]){
+    const d = DRAMAS[dramaIdx];
+    const ep = d.episodes[epIdx];
+    track("play", { drama: d.name, episode: ep ? ep.title : "" });
+  }
   if(dp) { dp.destroy(); dp = null; }
   dp = new DPlayer({
     container: document.getElementById("player"),
@@ -479,6 +490,129 @@ const headers = {
 };
 const CACHE_KEY_RANK = "supabase_rank_cache_v2";
 const CACHE_KEY_USER = "supabase_myuser_cache_v2";
+
+// ========= 自建访问统计 =========
+function getVisitorId(){
+  try{
+    let v = localStorage.getItem("waiman_vid");
+    if(!v){
+      v = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+      localStorage.setItem("waiman_vid", v);
+    }
+    return v;
+  }catch(e){
+    return "unknown";
+  }
+}
+
+// 埋点：静默上报，失败也不影响页面
+function track(dtype, extra){
+  extra = extra || {};
+  try{
+    fetch(API_URL + "/page_views", {
+      method: "POST",
+      headers: headers,
+      keepalive: true,
+      body: JSON.stringify({
+        vid: getVisitorId(),
+        dtype: dtype,
+        drama: extra.drama || null,
+        episode: extra.episode || null,
+        ref: extra.ref || null
+      })
+    }).catch(function(){});
+  }catch(e){}
+}
+
+function dateKey(d){
+  const y = d.getFullYear();
+  const m = ("0" + (d.getMonth() + 1)).slice(-2);
+  const dd = ("0" + d.getDate()).slice(-2);
+  return y + "-" + m + "-" + dd;
+}
+
+async function loadStats(){
+  const box = document.getElementById("statsBox");
+  box.innerHTML = '<div class="empty">加载中...</div>';
+  let rows = [];
+  try{
+    const res = await apiFetch(API_URL + "/page_views?select=created_at,vid,dtype,drama,episode&order=created_at.desc&limit=3000");
+    if(!res.ok){
+      box.innerHTML = '<div class="warn-tip">读取失败（HTTP ' + res.status + '）。如果没有 page_views 表，请先在 Supabase 的 SQL Editor 里建表。</div>';
+      return;
+    }
+    rows = await res.json();
+  }catch(e){
+    box.innerHTML = '<div class="warn-tip">网络失败，暂时读不到统计数据（不影响前台观看）</div>';
+    return;
+  }
+
+  const today = dateKey(new Date());
+  const views = rows.filter(function(r){ return r.dtype === "view"; });
+  const plays = rows.filter(function(r){ return r.dtype === "play"; });
+  const todayViews = views.filter(function(r){ return dateKey(new Date(r.created_at)) === today; });
+
+  const uvSet = {};
+  views.forEach(function(r){ uvSet[r.vid] = 1; });
+  const todayUvSet = {};
+  todayViews.forEach(function(r){ todayUvSet[r.vid] = 1; });
+
+  // 近7天趋势
+  const days = [];
+  for(let i = 6; i >= 0; i--){
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push({ key: dateKey(d), label: (d.getMonth() + 1) + "/" + d.getDate(), count: 0 });
+  }
+  views.forEach(function(r){
+    const k = dateKey(new Date(r.created_at));
+    days.forEach(function(d){ if(d.key === k) d.count++; });
+  });
+  const maxDay = Math.max.apply(null, days.map(function(d){ return d.count; }).concat([1]));
+
+  // 播放排行
+  const playMap = {};
+  plays.forEach(function(r){
+    const k = (r.drama || "未知") + " · " + (r.episode || "");
+    playMap[k] = (playMap[k] || 0) + 1;
+  });
+  const playList = Object.keys(playMap).map(function(k){ return { name: k, n: playMap[k] }; })
+    .sort(function(a, b){ return b.n - a.n; }).slice(0, 8);
+  const maxPlay = playList.length ? playList[0].n : 1;
+
+  let html = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">';
+  html += '<div style="flex:1;min-width:80px;background:#272735;border-radius:8px;padding:10px;text-align:center;"><div style="font-size:20px;color:#ffaa2b;font-weight:700;">' + todayViews.length + '</div><div style="font-size:11px;color:#888;">今日访问</div></div>';
+  html += '<div style="flex:1;min-width:80px;background:#272735;border-radius:8px;padding:10px;text-align:center;"><div style="font-size:20px;color:#ffaa2b;font-weight:700;">' + Object.keys(todayUvSet).length + '</div><div style="font-size:11px;color:#888;">今日人数</div></div>';
+  html += '<div style="flex:1;min-width:80px;background:#272735;border-radius:8px;padding:10px;text-align:center;"><div style="font-size:20px;color:#66ccff;font-weight:700;">' + views.length + '</div><div style="font-size:11px;color:#888;">总访问</div></div>';
+  html += '<div style="flex:1;min-width:80px;background:#272735;border-radius:8px;padding:10px;text-align:center;"><div style="font-size:20px;color:#66ccff;font-weight:700;">' + Object.keys(uvSet).length + '</div><div style="font-size:11px;color:#888;">总人数</div></div>';
+  html += '</div>';
+
+  html += '<div style="font-size:12px;color:#ffcc66;margin-bottom:6px;">近7天访问趋势</div>';
+  days.forEach(function(d){
+    const w = Math.round(d.count / maxDay * 100);
+    html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">'
+      + '<div style="width:44px;font-size:11px;color:#888;">' + d.label + '</div>'
+      + '<div style="flex:1;height:10px;background:#272735;border-radius:5px;overflow:hidden;">'
+      + '<div style="width:' + w + '%;height:100%;background:#ff8822;"></div></div>'
+      + '<div style="width:28px;font-size:11px;color:#ccc;text-align:right;">' + d.count + '</div></div>';
+  });
+
+  html += '<div style="font-size:12px;color:#ffcc66;margin:12px 0 6px;">剧集播放排行</div>';
+  if(!playList.length){
+    html += '<div class="empty">还没有播放记录</div>';
+  }else{
+    playList.forEach(function(p){
+      const w = Math.round(p.n / maxPlay * 100);
+      html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">'
+        + '<div style="flex:1;font-size:11px;color:#ccc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + p.name + '</div>'
+        + '<div style="width:60px;height:8px;background:#272735;border-radius:4px;overflow:hidden;">'
+        + '<div style="width:' + w + '%;height:100%;background:#66ccff;"></div></div>'
+        + '<div style="width:24px;font-size:11px;color:#ccc;text-align:right;">' + p.n + '</div></div>';
+    });
+  }
+  html += '<div style="font-size:11px;color:#666;margin-top:8px;">数据来源：自己搭的统计表（最多显示最近3000条记录）</div>';
+  box.innerHTML = html;
+}
 
 /**
  * 增强请求：最大8秒超时，最多2次重试，区分超时/网络拒绝
@@ -780,7 +914,19 @@ window.onload=()=>{
   renderDramaList();
   loadRank();
   if(userId) refreshMyPoint();
+  track("view", { ref: document.referrer || "" });
 };
+</script>
+
+<!-- 百度统计 -->
+<script>
+var _hmt = _hmt || [];
+(function() {
+  var hm = document.createElement("script");
+  hm.src = "https://hm.baidu.com/hm.js?f5e87e567e256bde311a06de33f5b2fa";
+  var s = document.getElementsByTagName("script")[0];
+  s.parentNode.insertBefore(hm, s);
+})();
 </script>
 </body>
 </html>
