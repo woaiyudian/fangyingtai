@@ -391,7 +391,12 @@ const DRAMAS = [
       {
         title: "第一集：别点那个文件夹",
         videoUrl: "https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E8%A7%86%E9%A2%91/%E5%88%AB%E7%82%B9%E9%82%A3%E4%B8%AA%E6%96%87%E4%BB%B6%E5%A4%B9.mp4",
-        cover:"https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E5%B0%81%E9%9D%A2/%E7%AC%AC%E4%B8%80%E9%9B%86%E5%B0%81%E9%9D%A2.png"
+        cover:"https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E5%B0%81%E9%9D%A2/%E7%AC%AC%E4%B8%80%E9%9B%86%E5%B0%81%E9%9D%A2.jpg"
+      },
+      {
+        title: "第二集：隐藏目录",
+        videoUrl: "https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E8%A7%86%E9%A2%91/%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95.mp4",
+        cover:"https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E5%B0%81%E9%9D%A2.png"
       }
     ]
   }
@@ -428,7 +433,7 @@ function openDramaDetail(index){
   drama.episodes.forEach((ep, i)=>{
     html += `
       <div class="episode-mini" onclick="openVideo('${ep.videoUrl}',${index},${i})">
-        <img class="cover-small" src="${ep.cover}" alt="${ep.title}">
+        <img class="cover-small" src="${ep.cover}" alt="${ep.title}" onerror="this.onerror=null;this.src='${drama.cover}'">
         <div class="ep-mini-title">第${i + 1}集 ${ep.title}</div>
       </div>
     `;
