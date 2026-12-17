@@ -353,6 +353,14 @@ button.sec{background:#3a3a48;color:#fff;}
   </div>
 </div>
 
+<div class="card" style="text-align:center;">
+  <h2 style="font-size:16px;margin-bottom:8px;color:#ffbc49;font-weight:600;">加入粉丝群</h2>
+  <div class="tip" style="margin-bottom:12px;">扫码进群，抢先看新剧、催更、提意见</div>
+  <img src="https://id5uuto33o40lc.1yunpan.com/%E7%BE%A4%E8%81%8A%EF%BC%9AAI%E8%A7%86%E9%A2%91%E7%B2%89%E4%B8%9D%E7%BE%A4.png" alt="粉丝群二维码" style="width:180px;max-width:70%;background:#fff;padding:8px;border-radius:10px;display:block;margin:0 auto 12px;">
+  <div style="font-size:13px;color:#aaa;margin-bottom:10px;">微信号：<span style="color:#ffaa2b;font-weight:700;user-select:all;">qichuxi131126</span></div>
+  <button style="background:#22cc66;color:#000;" onclick="copyWechat()">复制微信号</button>
+</div>
+
 <div style="text-align:center;margin-top:20px;padding:10px;">
   <a href="javascript:void(0)" onclick="showAdminLogin()" style="font-size:12px;color:#555;text-decoration:none;">管理员入口</a>
 </div>
@@ -396,7 +404,7 @@ const DRAMAS = [
       {
         title: "第二集：隐藏目录",
         videoUrl: "https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E8%A7%86%E9%A2%91/%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95.mp4",
-        cover:"https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E5%B0%81%E9%9D%A2/%E9%9A%90%E8%97%8F%E7%9B%AE%E5%BD%95-%E5%B0%81%E9%9D%A2.jpg"
+        cover:"https://id5uuto33o40lc.1yunpan.com/%E8%A2%AB%E6%93%A6%E6%8E%89%E7%9A%84%E5%90%8D%E5%AD%97/%E5%B0%81%E9%9D%A2.png"
       }
     ]
   }
@@ -650,6 +658,21 @@ function showMsg(text, type){
   box.className = type === true ? "msg-ok" : (type === "warn" ? "msg-warn" : "msg-err");
   box.style.display="block";
   setTimeout(()=>box.style.display="none",4200);
+}
+
+function copyWechat(){
+  const wx = "qichuxi131126";
+  const okTip = ()=>showMsg("微信号已复制：" + wx, true);
+  const manual = ()=>prompt("请手动复制微信号：", wx);
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(wx).then(okTip).catch(manual);
+    }else{
+      manual();
+    }
+  }catch(e){
+    manual();
+  }
 }
 
 async function testDb(){
